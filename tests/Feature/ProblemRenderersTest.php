@@ -84,12 +84,21 @@ it('says when to try again after too many requests', function () {
     expect((int) $response->headers->get('Retry-After'))->toBeGreaterThan(0)->toBeLessThanOrEqual(60);
 });
 
-it('leaves unexpected errors to Laravel, without leaking details', function () {
+it('answers an unexpected error as a plain 500 problem without its message', function () {
     config(['app.debug' => false]);
 
-    $response = $this->getJson('/broken')->assertServerError();
+    $response = $this->getJson('/broken')
+        ->assertServerError()
+        ->assertHeader('Content-Type', Problems::CONTENT_TYPE)
+        ->assertExactJson(['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500]);
 
     expect($response->getContent())->not->toContain('secret detail');
+});
+
+it('leaves an unexpected error to Laravel in debug mode, for the trace', function () {
+    config(['app.debug' => true]);
+
+    $this->getJson('/broken')->assertServerError()->assertJsonPath('message', 'secret detail');
 });
 
 it('answers an application\'s own problem types with detail and extensions', function () {

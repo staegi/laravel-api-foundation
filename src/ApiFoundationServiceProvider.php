@@ -28,6 +28,12 @@ final class ApiFoundationServiceProvider extends ServiceProvider
             });
         });
 
+        // Not a singleton: resolved when an error is rendered, with app.debug as it is then.
+        $this->app->bind(ProblemRenderers::class, fn (Application $app): ProblemRenderers => new ProblemRenderers(
+            $app->make(Problems::class),
+            $app->make(Config::class)->get('app.debug') === true,
+        ));
+
         $this->app->singleton(DocsCredentials::class, function (Application $app): DocsCredentials {
             $config = $app->make(Config::class);
             $username = $config->get(self::CONFIG.'.docs.username');

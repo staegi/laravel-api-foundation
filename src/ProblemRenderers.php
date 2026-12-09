@@ -30,9 +30,17 @@ final readonly class ProblemRenderers
     /** Retry-After for a 429 whose exception does not name one. */
     private const DEFAULT_RETRY_AFTER_SECONDS = 60;
 
-    public function __construct(private Problems $problems) {}
+    public function __construct(
+        private Problems $problems,
+        /** With app.debug Laravel shows its own page with the trace; without, nobody sees it. */
+        private bool $debug = false,
+    ) {}
 
-    /** The problem response for an expected error, or null to let Laravel render it. */
+    /**
+     * The problem response for an error: the expected ones in detail, anything else as a
+     * plain 500 without its message. Null in debug mode for an unexpected error, so
+     * Laravel shows the trace.
+     */
     public function render(Throwable $e): ?JsonResponse
     {
         // The specific HTTP errors come before the generic one.
@@ -43,7 +51,8 @@ final readonly class ProblemRenderers
             $e instanceof NotFoundHttpException => $this->notFound($e),
             $e instanceof ThrottleRequestsException => $this->tooManyRequests($e),
             $e instanceof HttpException => $this->otherHttpErrors($e),
-            default => null,
+            $this->debug => null,
+            default => $this->unexpected(),
         };
     }
 
@@ -80,6 +89,16 @@ final readonly class ProblemRenderers
         return $this->problems->respond(
             StandardProblem::TooManyRequests,
             headers: ['Retry-After' => is_int($retryAfter) || is_string($retryAfter) ? $retryAfter : self::DEFAULT_RETRY_AFTER_SECONDS],
+        );
+    }
+
+    /** The message may hold internals (SQL, keys, paths): it goes to the log, not to the caller. */
+    private function unexpected(): JsonResponse
+    {
+        return $this->problems->response(
+            status: Response::HTTP_INTERNAL_SERVER_ERROR,
+            type: Problems::ABOUT_BLANK,
+            title: Response::$statusTexts[Response::HTTP_INTERNAL_SERVER_ERROR],
         );
     }
 

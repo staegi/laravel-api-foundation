@@ -35,8 +35,10 @@ use Staegi\ApiFoundation\ProblemRenderers;
 ```
 
 The renderers are resolved only when an error is rendered, so the closure is
-safe during bootstrap and `package:discover`. `render()` returns null for any
-other exception, which leaves it to Laravel.
+safe during bootstrap and `package:discover`. Any other exception answers a plain
+500 (`about:blank`, `Internal Server Error`) without its message, which may hold
+internals; it still goes to the log. With `APP_DEBUG=true`, `render()` returns
+null for it instead, so Laravel shows the trace.
 
 From then on, for example a failed validation answers:
 
@@ -58,6 +60,7 @@ From then on, for example a failed validation answers:
 | `NotFoundHttpException` (also `findOrFail()`, unknown routes) | 404 | `not-found` |
 | `ThrottleRequestsException` | 429 | `too-many-requests`, with `Retry-After` |
 | any other `HttpException` | its status | `about:blank` |
+| any other exception | 500 | `about:blank`, without the message (not with `APP_DEBUG`) |
 
 The type URIs start with `APP_URL/problems`; set `API_PROBLEM_BASE_URI` for
 another base.
